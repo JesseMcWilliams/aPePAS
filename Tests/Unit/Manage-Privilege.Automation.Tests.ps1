@@ -29,8 +29,9 @@ BeforeAll {
     }
     function global:Close-CyberArkLog { }
     function global:Add-CyberArkLogSummaryEntry {
-        param($ModuleName, $ItemsProcessed, $Successes, $Failures)
+        param($ModuleName, $ItemsProcessed, $Successes, $Failures, $ReplaceFromMark)
     }
+    function global:Get-CyberArkLogSummaryMark { return 0 }
     function global:Invoke-CyberArkAPI {
         param($Token, $Method, $Endpoint, $Uri, $Body, $QueryParams,
               [switch]$WhatIf, [switch]$IgnoreSSL, [switch]$NotUserActivity, $PageSize)
@@ -247,7 +248,23 @@ Describe 'Manage-Privilege - Invoke-CsvProcessing -FilePaths (automation route)'
         $row.InitialPassword | Should -Be ''
         $row.SafeName        | Should -Be 'GoodSafe'
     }
-}
+
+    It 'AM117 - a CSV file records one Session Summary entry per file that replaces the per-row entries (F99)' {
+        Mock Get-CyberArkLogSummaryMark { 5 }
+        Mock Add-CyberArkLogSummaryEntry { }
+        $csvPath = Join-Path $script:TempDir 'f99.csv'
+        @(
+            [PSCustomObject]@{ SafeName = 'GoodSafe' }
+            [PSCustomObject]@{ SafeName = 'BadSafe' }
+        ) | Export-Csv -LiteralPath $csvPath -NoTypeInformation
+
+        Invoke-CsvProcessing -ModuleEntry $script:AutomationEntry -FilePaths @($csvPath) | Out-Null
+
+        Should -Invoke Add-CyberArkLogSummaryEntry -Times 1 -Exactly -Scope It
+        Should -Invoke Add-CyberArkLogSummaryEntry -Times 1 -Exactly -Scope It -ParameterFilter {
+            $ReplaceFromMark -eq 5 -and $ItemsProcessed -eq 2 -and $Successes -eq 1 -and $Failures -eq 1
+        }
+    }}
 
 # ─────────────────────────────────────────────────────────────────────────────
 Describe 'Manage-Privilege - Invoke-ProfileConnect automation-mode fresh-auth guard' {
@@ -1596,6 +1613,56 @@ Describe 'Manage-Privilege - job files (-JobFile)' {
         Mock Write-CyberArkLog { }
         $step = [PSCustomObject]@{ Name = ''; Category = 'Reports'; Action = 'List'; InputFile = ''; InputJson = $null; OutputFolder = ''; FilenameFormat = ''; WhatIf = $false; StopOnFailure = $false }
         Invoke-AutomationStep -Step $step | Should -Be 3
+    }
+
+    It 'AM116 - Invoke-AutomationStep records one Session Summary entry that replaces the module''s own (F99)' {
+        function global:Invoke-StepProbeRun {
+            param($Token, $InputData, [switch]$WhatIf)
+            [PSCustomObject]@{ ItemsProcessed = 1; Successes = 1; Failures = 0; IsFatal = $false; Results = @(); Errors = @() }
+        }
+        try {
+            $script:LoadedModules = @([PSCustomObject]@{ Meta = @{ Name = 'Step Probe Run'; Category = 'StepProbe'; Action = 'Run'; ProducesOutput = $false; AcceptsInputFile = $true } })
+            $script:SessionToken  = [PSCustomObject]@{ SystemType = 'SelfHosted'; AuthMethod = 'CyberArk'; Expiry = (Get-Date).ToUniversalTime().AddMinutes(60) }
+            $script:WhatIfMode    = $false
+            Mock Get-CyberArkLogSummaryMark { 7 }
+            Mock Add-CyberArkLogSummaryEntry { }
+            $step = [PSCustomObject]@{ Name = ''; Category = 'StepProbe'; Action = 'Run'; InputFile = ''; InputJson = [PSCustomObject]@{ SafeName = 'MySafe' }
+                                       OutputFolder = ''; FilenameFormat = ''; WhatIf = $false; StopOnFailure = $false }
+            Invoke-AutomationStep -Step $step | Should -Be 0
+            Should -Invoke Add-CyberArkLogSummaryEntry -Times 1 -Exactly -Scope It
+            Should -Invoke Add-CyberArkLogSummaryEntry -Times 1 -Exactly -Scope It -ParameterFilter { $ReplaceFromMark -eq 7 -and $ItemsProcessed -eq 1 }
+        } finally {
+            Remove-Item Function:\global:Invoke-StepProbeRun -ErrorAction SilentlyContinue
+        }
+    }}
+
+Describe 'Manage-Privilege - Invoke-ActionModule Session Summary (F99)' {
+    It 'AM118 - an interactive run records one Session Summary entry that replaces the module''s own' {
+        function global:Invoke-MenuProbeRun {
+            param($Token, $InputData, [switch]$WhatIf)
+            [PSCustomObject]@{ ItemsProcessed = 1; Successes = 1; Failures = 0; IsFatal = $false; Results = @(); Errors = @() }
+        }
+        try {
+            $script:ActiveProfile = New-BlankProfile -Name 'MenuProbeTest'
+            $script:SessionToken  = [PSCustomObject]@{ SystemType = 'SelfHosted'; AuthMethod = 'CyberArk'; Expiry = (Get-Date).ToUniversalTime().AddMinutes(60) }
+            $script:WhatIfMode    = $false
+            Mock Show-Header { }
+            Mock Write-Host { }
+            Mock Read-Host { '' }
+            Mock Save-ModuleResultCsv { }
+            Mock Get-CyberArkLogSummaryMark { 3 }
+            Mock Add-CyberArkLogSummaryEntry { }
+            $entry = [PSCustomObject]@{ Meta = [PSCustomObject]@{
+                Category = 'MenuProbe'; Action = 'Run'; Name = 'Menu Probe Run'; Description = ''
+                InputSchema = @(); AcceptsInputFile = $false; HasCustomInput = $false; ProducesOutput = $false } }
+
+            Invoke-ActionModule -ModuleEntry $entry
+
+            Should -Invoke Add-CyberArkLogSummaryEntry -Times 1 -Exactly -Scope It
+            Should -Invoke Add-CyberArkLogSummaryEntry -Times 1 -Exactly -Scope It -ParameterFilter { $ReplaceFromMark -eq 3 -and $Successes -eq 1 }
+        } finally {
+            Remove-Item Function:\global:Invoke-MenuProbeRun -ErrorAction SilentlyContinue
+        }
     }
 }
 

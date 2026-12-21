@@ -219,6 +219,8 @@ function Invoke-CsvProcessing {
         $total      = $rows.Count
 
         Write-Host "  Processing '$fileName' ($total rows)..." -ForegroundColor DarkGray
+        # Modules add their own Session Summary entry per row; this file's entry replaces them (F99).
+        $summaryMark = Get-CyberArkLogSummaryMark
 
         foreach ($row in $rows) {
             # Token health before each row
@@ -324,7 +326,7 @@ function Invoke-CsvProcessing {
         Write-CyberArkLog -Message $msg -Level 'INFO'
 
         if ($meta.Action -notin @('List','Get')) {
-            Add-CyberArkLogSummaryEntry -ModuleName $meta.Name `
+            Add-CyberArkLogSummaryEntry -ModuleName $meta.Name -ReplaceFromMark $summaryMark `
                 -ItemsProcessed $outputRows.Count -Successes $okCount -Failures $failCount
         }
 

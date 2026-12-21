@@ -295,21 +295,42 @@ function Add-CyberArkLogSummaryEntry {
         Rows that succeeded.
     .PARAMETER Failures
         Rows that failed.
+    .PARAMETER ReplaceFromMark
+        A mark from Get-CyberArkLogSummaryMark. Entries added since that mark are removed
+        before this one is added, so this entry replaces them. The driver uses it to make its
+        own entry the only one for a run, since most modules also add an entry (F99).
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]  [string]$ModuleName,
         [Parameter(Mandatory = $true)]  [int]$ItemsProcessed,
         [Parameter(Mandatory = $true)]  [int]$Successes,
-        [Parameter(Mandatory = $true)]  [int]$Failures
+        [Parameter(Mandatory = $true)]  [int]$Failures,
+        [Parameter(Mandatory = $false)] [int]$ReplaceFromMark = -1
     )
 
-    $script:LogState.SessionSummary.Add([PSCustomObject]@{
+    $summary = $script:LogState.SessionSummary
+    if ($ReplaceFromMark -ge 0 -and $ReplaceFromMark -lt $summary.Count) {
+        $summary.RemoveRange($ReplaceFromMark, $summary.Count - $ReplaceFromMark)
+    }
+    $summary.Add([PSCustomObject]@{
         ModuleName     = $ModuleName
         ItemsProcessed = $ItemsProcessed
         Successes      = $Successes
         Failures       = $Failures
     })
+}
+
+function Get-CyberArkLogSummaryMark {
+    <#
+    .SYNOPSIS
+        Returns the current number of Session Summary entries, as a mark to pass to
+        Add-CyberArkLogSummaryEntry -ReplaceFromMark.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param()
+    return $script:LogState.SessionSummary.Count
 }
 
 function Close-CyberArkLog {
@@ -458,6 +479,7 @@ Export-ModuleMember -Function @(
     'Initialize-CyberArkLog'
     'Write-CyberArkLog'
     'Add-CyberArkLogSummaryEntry'
+    'Get-CyberArkLogSummaryMark'
     'Close-CyberArkLog'
     'Remove-OldCyberArkLogs'
     'Get-CyberArkLogPath'

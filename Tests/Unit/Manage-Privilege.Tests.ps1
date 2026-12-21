@@ -23,8 +23,9 @@ BeforeAll {
     }
     function global:Close-CyberArkLog { }
     function global:Add-CyberArkLogSummaryEntry {
-        param($ModuleName, $ItemsProcessed, $Successes, $Failures)
+        param($ModuleName, $ItemsProcessed, $Successes, $Failures, $ReplaceFromMark)
     }
+    function global:Get-CyberArkLogSummaryMark { return 0 }
     function global:Invoke-CyberArkAPI {
         param($Token, $Method, $Endpoint, $Uri, $Body, $QueryParams,
               [switch]$WhatIf, [switch]$IgnoreSSL, [switch]$NotUserActivity, $PageSize)

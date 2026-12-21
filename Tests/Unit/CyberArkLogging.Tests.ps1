@@ -305,6 +305,34 @@ Describe 'Add-CyberArkLogSummaryEntry and Close-CyberArkLog' {
         Close-CyberArkLog
         Get-LatestLogContent | Should -Match ('-' * 40)
     }
+
+    It 'L40 - Get-CyberArkLogSummaryMark returns the number of entries so far' {
+        Get-CyberArkLogSummaryMark | Should -Be 0
+        Add-CyberArkLogSummaryEntry -ModuleName 'ModA' -ItemsProcessed 1 -Successes 1 -Failures 0
+        Get-CyberArkLogSummaryMark | Should -Be 1
+    }
+
+    It 'L41 - -ReplaceFromMark drops the entries added since the mark, keeping earlier ones (F99)' {
+        Add-CyberArkLogSummaryEntry -ModuleName 'Earlier Run' -ItemsProcessed 4 -Successes 4 -Failures 0
+        $mark = Get-CyberArkLogSummaryMark
+        Add-CyberArkLogSummaryEntry -ModuleName 'Module Own' -ItemsProcessed 1 -Successes 1 -Failures 0
+        Add-CyberArkLogSummaryEntry -ModuleName 'Module Own' -ItemsProcessed 1 -Successes 0 -Failures 1
+        Add-CyberArkLogSummaryEntry -ModuleName 'Driver Run' -ItemsProcessed 2 -Successes 1 -Failures 1 -ReplaceFromMark $mark
+        Get-CyberArkLogSummaryMark | Should -Be 2
+        Close-CyberArkLog
+        $content = Get-LatestLogContent
+        $content | Should -Not -Match 'Module Own'
+        $content | Should -Match 'Earlier Run'
+        $content | Should -Match 'Total items:\s+6'
+        $content | Should -Match 'Failures:\s+1'
+    }
+
+    It 'L42 - -ReplaceFromMark with nothing added since the mark just adds the entry' {
+        Add-CyberArkLogSummaryEntry -ModuleName 'ModA' -ItemsProcessed 1 -Successes 1 -Failures 0
+        $mark = Get-CyberArkLogSummaryMark
+        Add-CyberArkLogSummaryEntry -ModuleName 'ModB' -ItemsProcessed 1 -Successes 1 -Failures 0 -ReplaceFromMark $mark
+        Get-CyberArkLogSummaryMark | Should -Be 2
+    }
 }
 
 # ─────────────────────────────────────────────────────────────────

@@ -46,6 +46,9 @@
 | L28 | Multiple entries | Per-module rows + totals row both present |
 | L29 | Totals calculation | Sum of all ItemsProcessed / Successes / Failures correct |
 | L30 | Summary divider lines | 40 `-` characters present |
+| L40 | `Get-CyberArkLogSummaryMark` | Returns the number of entries so far |
+| L41 | `-ReplaceFromMark` after entries were added | Entries since the mark are dropped; earlier ones and totals stay right (F99) |
+| L42 | `-ReplaceFromMark` with nothing added since | Entry is simply added |
 
 ### Remove-OldCyberArkLogs
 | # | Test Case | Expected |

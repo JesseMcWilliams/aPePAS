@@ -164,12 +164,14 @@ function Invoke-AutomationStep {
         # Deliberately never calls Get-<Category><Action>Input - that function is interactive by
         # design. A module with required fields left unsupplied here reports its own normal
         # per-field validation Failure, exactly as an incomplete CSV row already does today.
+        # Most modules add their own Session Summary entry; ours replaces it (F99).
+        $summaryMark = Get-CyberArkLogSummaryMark
         $result = & $fnName -Token $script:SessionToken -InputData $inputData -WhatIf:$script:WhatIfMode
         if ($entry.Meta.ProducesOutput) {
             Save-ModuleResultCsv -ModuleEntry $entry -Result $result -InputData $inputData
         }
         if ($entry.Meta.Action -notin @('List', 'Get')) {
-            Add-CyberArkLogSummaryEntry -ModuleName $entry.Meta.Name `
+            Add-CyberArkLogSummaryEntry -ModuleName $entry.Meta.Name -ReplaceFromMark $summaryMark `
                 -ItemsProcessed $result.ItemsProcessed -Successes $result.Successes -Failures $result.Failures
         }
         if ($result.IsFatal) {

@@ -311,6 +311,8 @@ function Invoke-ActionModule {
     Write-Host ''
     Write-CyberArkLog -Message "Invoking $fnName" -Level 'DEBUG'
 
+    # Most modules add their own Session Summary entry; ours replaces it (F99).
+    $summaryMark = Get-CyberArkLogSummaryMark
     $result = & $fnName -Token $script:SessionToken -InputData $inputData -WhatIf:$script:WhatIfMode
     $displayLimit    = if ($script:ActiveProfile -and $script:ActiveProfile.PSObject.Properties['DisplayLimit']) {
         [int]$script:ActiveProfile.DisplayLimit
@@ -363,7 +365,7 @@ function Invoke-ActionModule {
     Save-ModuleResultCsv -ModuleEntry $ModuleEntry -Result $result -InputData $inputData
 
     if ($meta.Action -notin @('List','Get')) {
-        Add-CyberArkLogSummaryEntry -ModuleName $meta.Name `
+        Add-CyberArkLogSummaryEntry -ModuleName $meta.Name -ReplaceFromMark $summaryMark `
             -ItemsProcessed $result.ItemsProcessed -Successes $result.Successes -Failures $result.Failures
     }
 
